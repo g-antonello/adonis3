@@ -1,0 +1,23 @@
+Package: adonis3
+Title: Fast Permutational Multivariate Analysis of Variance Using Distance Matrices
+Version: 0.1.0
+Authors@R: person("Giacomo", "Antonello", email = "giacomo.antonello@sph.cuny.edu",
+    role = c("aut", "cre"))
+Description: A faster equivalent of adonis2() in the 'vegan' package. All
+    permutations are evaluated together with matrix products instead of one by
+    one, giving the same F statistics and permutation p-values. Supports
+    overall, sequential, marginal and single-contrast tests, partial models,
+    restricted permutations and the modified pseudo-F statistic for unequal
+    dispersions, and offers a permutation-free p-value approximation.
+License: GPL-2
+Encoding: UTF-8
+Depends: R (>= 4.1.0)
+Imports: parallel, permute, stats, vegan
+Suggests: knitr, rmarkdown, testthat (>= 3.0.0)
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+Collate: 
+    'adonis3.R'
+    'engine.R'
+    'moments.R'
+Config/roxygen2/version: 8.1.2

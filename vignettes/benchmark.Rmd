@@ -1,0 +1,156 @@
+---
+title: "Benchmark: adonis2 and adonis3"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Benchmark: adonis2 and adonis3}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+res <- read.csv("benchmark.csv")
+wide <- reshape(res, idvar = c("test", "n", "permutations", "cores"),
+                timevar = "method", direction = "wide", drop = "same_p")
+names(wide) <- sub("seconds.", "", names(wide), fixed = TRUE)
+wide$ratio <- wide$adonis2 / wide$adonis3
+one <- subset(wide, cores == 1 & permutations == 999)
+tests <- c("Overall", "Sequential", "Marginal", "Partial")
+secs <- function(x) formatC(x, format = "fg", digits = 2)
+```
+
+`adonis3()` returns the same F statistics and p-values as `vegan::adonis2()` for the
+same permutations. This vignette compares how long they take. With 999 permutations on
+one core, `adonis3` was between `r floor(min(one$ratio))` and `r round(max(one$ratio))`
+times faster.
+
+## Try it on your computer
+
+This comparison runs when the vignette is built. Both functions get the same
+permutations, so their results can be compared exactly.
+
+```{r live, message = FALSE}
+library(adonis3)
+data(dune, dune.env, package = "vegan")
+
+set.seed(1)
+perm <- permute::shuffleSet(nrow(dune), 999)
+f <- dune ~ Management + A1
+a2 <- vegan::adonis2(f, data = dune.env, permutations = perm, by = "margin")
+a3 <- adonis3(f, data = dune.env, permutations = perm, by = "margin")
+a3
+all.equal(attr(a2, "F.perm"), attr(a3, "F.perm"), check.attributes = FALSE)
+```
+
+`dune` has only 20 observations, so both are quick. With 150 simulated observations the
+difference is already clear:
+
+```{r live-time}
+set.seed(1)
+n <- 150
+y <- matrix(rpois(n * 50, 3), n)
+d <- data.frame(group = gl(3, n / 3), x = rnorm(n))
+D <- vegan::vegdist(y)
+perm <- permute::shuffleSet(n, 999)
+rbind(adonis2 = system.time(vegan::adonis2(D ~ group + x, d, perm, by = "margin")),
+      adonis3 = system.time(adonis3(D ~ group + x, d, perm, by = "margin")))[, "elapsed", drop = FALSE]
+```
+
+## Number of observations
+
+The remaining timings were saved beforehand, because `adonis2` takes too long to run them
+each time. They use simulated counts of 100 species, Bray-Curtis dissimilarities computed
+in advance, a four-level factor and a continuous predictor. The four tests are:
+
+- **Overall**: `by = NULL`
+- **Sequential**: `by = "terms"`
+- **Marginal**: `by = "margin"`
+- **Partial**: an overall test with a three-level factor in `Condition()`
+
+```{r figure, echo = FALSE, fig.width = 7, fig.height = 5.6, dpi = 150, out.width = "100%", fig.alt = "Four panels, one per test, showing seconds against number of observations from 50 to 600. In every panel the adonis3 line is well below the adonis2 line, and the gap widens as observations increase."}
+ink <- "#191919"; soft <- "#666666"
+col <- c(adonis2 = "#f47230", adonis3 = "#257de0")
+op <- par(mfrow = c(2, 2), mar = c(3, 3.2, 2, 3.6), oma = c(1, 1, 0, 0),
+          mgp = c(2, 0.5, 0), tcl = -0.2, las = 1, col.axis = soft, cex.axis = 0.85)
+yt <- c(0.01, 0.1, 1, 10)
+for (t in tests) {
+    s <- one[one$test == t, ]
+    plot(NA, xlim = c(50, 600), ylim = c(0.005, 20), log = "xy", axes = FALSE,
+         xlab = "", ylab = "")
+    abline(h = yt, col = "#e6e6e6", lwd = 0.8)
+    axis(1, at = s$n, col = NA, col.ticks = soft)
+    axis(2, at = yt, labels = c("0.01", "0.1", "1", "10"), col = NA, col.ticks = NA)
+    title(t, adj = 0, line = 0.6, col.main = ink, cex.main = 1)
+    for (m in names(col)) {
+        lines(s$n, s[[m]], col = col[m], lwd = 2)
+        points(s$n, s[[m]], pch = 21, bg = col[m], col = "white", cex = 1.4)
+        text(600, s[[m]][s$n == 600], m, pos = 4, offset = 0.6, xpd = NA,
+             col = ink, cex = 0.85)
+    }
+}
+mtext("Observations (log scale)", 1, outer = TRUE, cex = 0.8, col = soft, line = -0.2)
+mtext("Seconds (log scale)", 2, outer = TRUE, cex = 0.8, col = soft, las = 0, line = -0.2)
+par(op)
+```
+
+Seconds for 999 permutations on one core:
+
+```{r table-n, echo = FALSE}
+tab <- one[order(match(one$test, tests), one$n), ]
+knitr::kable(data.frame(tab$test, tab$n, secs(tab$adonis2), secs(tab$adonis3),
+                        paste0(round(tab$ratio), "x")),
+             col.names = c("Test", "Observations", "adonis2", "adonis3", "Faster by"),
+             align = "lrrrr", row.names = FALSE)
+```
+
+The gain is largest for marginal tests. `adonis2` repeats all permutations for each
+term, whereas `adonis3` obtains every term from one matrix product.
+
+## Number of permutations
+
+Overall test with 200 observations on one core. The time of both functions grows roughly
+in proportion to the number of permutations.
+
+```{r table-perm, echo = FALSE}
+tab <- subset(wide, test == "Overall" & n == 200 & cores == 1)
+tab <- tab[order(tab$permutations), ]
+knitr::kable(data.frame(format(tab$permutations, big.mark = ","), secs(tab$adonis2),
+                        secs(tab$adonis3), paste0(round(tab$ratio), "x")),
+             col.names = c("Permutations", "adonis2", "adonis3", "Faster by"),
+             align = "rrrr", row.names = FALSE)
+```
+
+## Parallel processing
+
+Both functions can use several cores. Seconds for 999 permutations with 600 observations:
+
+```{r table-cores, echo = FALSE}
+b <- subset(wide, n == 600 & permutations == 999)
+g <- function(t, m, k) b[[m]][b$test == t & b$cores == k]
+knitr::kable(data.frame(tests,
+    secs(sapply(tests, g, "adonis2", 1)), secs(sapply(tests, g, "adonis2", 4)),
+    secs(sapply(tests, g, "adonis3", 1)), secs(sapply(tests, g, "adonis3", 4))),
+    col.names = c("Test", "adonis2, 1 core", "adonis2, 4 cores",
+                  "adonis3, 1 core", "adonis3, 4 cores"),
+    align = "lrrrr", row.names = FALSE)
+```
+
+`adonis3` on one core was faster than `adonis2` on four.
+
+## How the timings were made
+
+- **Computer**: Apple M3 Max, R 4.6.2 with its bundled BLAS, vegan 2.8-0 (development
+  version, needed for `Condition()`).
+- **Repetitions**: median of three runs up to 200 observations; a single run for larger
+  data and for 9,999 permutations, so small differences there mean little.
+- **Agreement**: p-values were identical in `r sum(res$same_p) / 2` of `r nrow(res) / 2`
+  comparisons.
+- **Not varied**: the number of predictors, the number of factor levels and the BLAS
+  library, all of which affect the times.
+
+To repeat them with vegan 2.8-0 or later:
+
+```{r rerun, eval = FALSE}
+script <- system.file("benchmark", "benchmark.R", package = "adonis3")
+system2("Rscript", c(shQuote(script), "benchmark.csv"))
+```

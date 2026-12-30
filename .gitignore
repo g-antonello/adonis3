@@ -1,0 +1,6 @@
+.DS_Store
+.Rhistory
+.Rproj.user
+*.tar.gz
+*.Rcheck/
+vignettes/*.html
