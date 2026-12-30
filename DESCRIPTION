@@ -9,7 +9,7 @@ Description: A faster equivalent of adonis2() in the 'vegan' package. All
     overall, sequential, marginal and single-contrast tests, partial models,
     restricted permutations and the modified pseudo-F statistic for unequal
     dispersions, and offers a permutation-free p-value approximation.
-License: GPL-2
+License: MIT + file LICENSE
 Encoding: UTF-8
 Depends: R (>= 4.1.0)
 Imports: parallel, permute, stats, vegan
