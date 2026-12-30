@@ -139,8 +139,9 @@ knitr::kable(data.frame(tests,
 
 ## How the timings were made
 
-- **Computer**: Apple M3 Max, R 4.6.2 with its bundled BLAS, vegan 2.8-0 (development
-  version, needed for `Condition()`).
+- **Computer**: Apple M3 Max, R 4.6.2 with its bundled BLAS, vegan 2.8-0. This
+  development version was used because `adonis2()` in CRAN vegan 2.7-8 does not support
+  `Condition()`. `adonis3` itself works with CRAN vegan.
 - **Repetitions**: median of three runs up to 200 observations; a single run for larger
   data and for 9,999 permutations, so small differences there mean little.
 - **Agreement**: p-values were identical in `r sum(res$same_p) / 2` of `r nrow(res) / 2`
@@ -148,7 +149,7 @@ knitr::kable(data.frame(tests,
 - **Not varied**: the number of predictors, the number of factor levels and the BLAS
   library, all of which affect the times.
 
-To repeat them with vegan 2.8-0 or later:
+To repeat them (only this script needs vegan 2.8-0 or later, for `adonis2()`):
 
 ```{r rerun, eval = FALSE}
 script <- system.file("benchmark", "benchmark.R", package = "adonis3")

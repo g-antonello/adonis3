@@ -8,6 +8,10 @@ listed under [Differences](#differences-from-adonis2).
 
 ## Installation and use
 
+The CRAN version of vegan is enough: `adonis3` only uses its `vegdist()` function. The
+development version 2.8-0 is needed only to rerun the benchmark script and for three
+tests that compare results with newer `adonis2` features.
+
 From the folder that contains the repository:
 
 ```r
